@@ -1,4 +1,4 @@
-import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type Session, type WorkSet } from '../db/db'
+import { MUSCLE_GROUPS, type Exercise, type MuscleGroup, type Session, type Target, type WorkSet } from '../db/db'
 import { fmtInt, fmtKg, fmtNum, fmtNum1, fmtSeconds } from './format'
 
 type ExLike = Pick<Exercise, 'bodyweight' | 'kind' | 'group'>
@@ -142,12 +142,13 @@ export interface Suggestion {
  * Suggestion de progression : si toutes les séries de la dernière fois ont été réussies
  * (même charge, sans perdre de répétitions), on propose un peu plus.
  */
-export function suggestNext(last: WorkSet[], ex: ExLike): Suggestion | null {
+export function suggestNext(last: WorkSet[], ex: ExLike, target?: Target): Suggestion | null {
   const sets = workSets(last)
   if (sets.length === 0) return null
   const first = sets[0]
   const sameWeight = sets.every((s) => s.weight === first.weight)
   if (!sameWeight) return null
+  if (target) return suggestWithTarget(sets, ex, target)
   const held = sets.every((s) => s.reps >= first.reps)
   if (!held) return null
 
@@ -161,6 +162,30 @@ export function suggestNext(last: WorkSet[], ex: ExLike): Suggestion | null {
   const inc = first.weight < 15 ? 1 : 2.5
   const weight = first.weight + inc
   return { weight, reps: first.reps, label: `${fmtNum(weight)} kg (+${fmtNum(inc)})` }
+}
+
+/**
+ * Double progression avec un programme : on gagne des répétitions dans la fourchette prévue,
+ * puis on ajoute de la charge quand toutes les séries atteignent le haut de la fourchette.
+ */
+function suggestWithTarget(sets: WorkSet[], ex: ExLike, t: Target): Suggestion {
+  const w = sets[0].weight
+  const lowest = Math.min(...sets.map((s) => s.reps))
+  const allAtTop = sets.length >= t.sets && lowest >= t.repsMax
+  if (ex.kind === 'time') {
+    const step = ex.group === 'Cardio' ? 60 : 5
+    const reps = allAtTop ? lowest + step : Math.min(t.repsMax, Math.max(t.repsMin, lowest + step))
+    return { weight: w, reps, label: `${fmtSeconds(reps)} par série` }
+  }
+  if (allAtTop) {
+    const inc = w > 0 && w < 15 ? 1 : 2.5
+    const weight = w + inc
+    const what = ex.bodyweight ? `lest ${fmtNum(weight)} kg` : `${fmtNum(weight)} kg`
+    return { weight, reps: t.repsMin, label: `${what} (+${fmtNum(inc)}) × ${t.repsMin}` }
+  }
+  const reps = Math.min(t.repsMax, Math.max(t.repsMin, lowest + 1))
+  const label = ex.bodyweight && w === 0 ? `${reps} répétitions par série` : `${fmtNum(w)} kg × ${reps} sur chaque série`
+  return { weight: w, reps, label }
 }
 
 export interface SessionTotals {

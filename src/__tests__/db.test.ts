@@ -2,10 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import Dexie from 'dexie'
 import { db, MuscuDB } from '../db/db'
 import {
-  addBodyWeight, addDemoData, addExerciseToSession, addSet, createExercise, createTemplate, deleteDemoData, deleteExercise, deleteSet,
+  addBodyWeight, addDemoData, addProgramToTemplates, addExerciseToSession, addSet, createExercise, createTemplate, deleteDemoData, deleteExercise, deleteSet,
   finishSession, getActiveSession, restoreSession, startSession, updateSet,
 } from '../db/actions'
 import { exportData, importData, parseBackup } from '../lib/backup'
+import { PROGRAMS, planOf } from '../db/programs'
+import { TECHNIQUES } from '../db/technique'
+import { seedExercises } from '../db/seed'
 
 beforeEach(async () => {
   await db.delete()
@@ -85,11 +88,11 @@ describe('séance', () => {
 
   it('terminer : séance vide supprimée, séance oubliée datée de la dernière série', async () => {
     await deleteDemoData()
-    const empty = await startSession(undefined, 1_000)
+    const empty = await startSession(undefined, undefined, 1_000)
     expect((await finishSession(empty)).deleted).toBe(true)
 
     const t0 = Date.UTC(2026, 10, 1, 18)
-    const id = await startSession(undefined, t0)
+    const id = await startSession(undefined, undefined, t0)
     const seId = await addExerciseToSession(id, 'squat')
     await addExerciseToSession(id, 'leg-curl') // prévu mais pas fait
     await addSet(id, seId, { reps: 8, weight: 80 }, t0 + 10 * 60000)
@@ -173,3 +176,44 @@ describe('sauvegarde', () => {
     expect(() => parseBackup('pas du json')).toThrow(/JSON/)
   })
 })
+
+describe('programmes proposés et fiches techniques', () => {
+  it('chaque exercice des programmes existe', () => {
+    const ids = new Set(seedExercises().map((e) => e.id))
+    for (const p of PROGRAMS) for (const s of p.sessions) for (const [id] of s.items) expect(ids.has(id), id).toBe(true)
+  })
+
+  it('chaque exercice de départ a sa fiche technique', () => {
+    for (const e of seedExercises()) {
+      const t = TECHNIQUES[e.id]
+      expect(t, e.id).toBeTruthy()
+      expect(t.steps.length).toBeGreaterThanOrEqual(3)
+      expect(t.mistakes.length).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('une séance de programme garde ses objectifs', async () => {
+    const { exerciseIds, plan } = planOf(PROGRAMS[0].sessions[0])
+    const id = await startSession(exerciseIds, plan)
+    const s = (await db.sessions.get(id))!
+    expect(s.exercises[0].target).toMatchObject({ sets: 3, repsMin: 8, repsMax: 10 })
+  })
+
+  it('ajouter un programme crée les séances types, sans doublon', async () => {
+    await addProgramToTemplates(PROGRAMS[2])
+    await addProgramToTemplates(PROGRAMS[2])
+    const all = await db.templates.toArray()
+    expect(all.map((t) => t.name).sort()).toEqual(['Legs', 'Pull', 'Push'])
+    expect(all.every((t) => t.plan && Object.keys(t.plan).length === t.exerciseIds.length)).toBe(true)
+  })
+
+  it('la sauvegarde garde les objectifs', async () => {
+    await addProgramToTemplates(PROGRAMS[0])
+    const { exerciseIds, plan } = planOf(PROGRAMS[0].sessions[0])
+    await startSession(exerciseIds, plan)
+    const restored = parseBackup(JSON.stringify(await exportData()))
+    expect(restored.templates[0].plan).toBeTruthy()
+    expect(restored.sessions[0].exercises[0].target).toMatchObject({ sets: 3 })
+  })
+})
+

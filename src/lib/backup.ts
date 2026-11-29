@@ -1,4 +1,4 @@
-import { db, MUSCLE_GROUPS, setMeta, type BodyWeight, type Exercise, type MuscleGroup, type Session, type Template } from '../db/db'
+import { db, MUSCLE_GROUPS, setMeta, type BodyWeight, type Exercise, type MuscleGroup, type Session, type Target, type Template } from '../db/db'
 
 export interface Backup {
   app: 'my-app-muscu'
@@ -28,6 +28,13 @@ export function backupFileName(now = new Date()): string {
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const isStr = (x: unknown): x is string => typeof x === 'string'
+
+function parseTarget(x: unknown): Target | undefined {
+  if (!isObj(x) || !isNum(x.sets) || !isNum(x.repsMin) || !isNum(x.repsMax)) return undefined
+  const t: Target = { sets: x.sets, repsMin: x.repsMin, repsMax: x.repsMax }
+  if (isNum(x.rest)) t.rest = x.rest
+  return t
+}
 
 /** Lit et vérifie un fichier de sauvegarde. Lève une erreur au message lisible. */
 export function parseBackup(text: string): Backup {
@@ -66,9 +73,11 @@ export function parseBackup(text: string): Backup {
       demo: s.demo ? true : undefined,
       exercises: s.exercises.map((se) => {
         if (!isObj(se) || !isStr(se.id) || !isStr(se.exerciseId) || !Array.isArray(se.sets)) throw bad()
+        const target = parseTarget(se.target)
         return {
           id: se.id,
           exerciseId: se.exerciseId,
+          ...(target ? { target } : {}),
           sets: se.sets.map((x) => {
             if (!isObj(x) || !isStr(x.id) || !isNum(x.reps) || !isNum(x.weight)) throw bad()
             const set: Session['exercises'][number]['sets'][number] = {
@@ -87,7 +96,16 @@ export function parseBackup(text: string): Backup {
   // absents des sauvegardes de la première version
   const templates: Template[] = (Array.isArray(raw.templates) ? raw.templates : []).map((t) => {
     if (!isObj(t) || !isStr(t.id) || !isStr(t.name) || !Array.isArray(t.exerciseIds)) throw bad()
-    return { id: t.id, name: t.name, exerciseIds: t.exerciseIds.filter(isStr), createdAt: isNum(t.createdAt) ? t.createdAt : Date.now() }
+    const tpl: Template = { id: t.id, name: t.name, exerciseIds: t.exerciseIds.filter(isStr), createdAt: isNum(t.createdAt) ? t.createdAt : Date.now() }
+    if (isObj(t.plan)) {
+      const plan: Record<string, Target> = {}
+      for (const [k, v] of Object.entries(t.plan)) {
+        const pt = parseTarget(v)
+        if (pt) plan[k] = pt
+      }
+      if (Object.keys(plan).length) tpl.plan = plan
+    }
+    return tpl
   })
   const bodyweights: BodyWeight[] = (Array.isArray(raw.bodyweights) ? raw.bodyweights : []).map((b) => {
     if (!isObj(b) || !isStr(b.id) || !isNum(b.date) || !isNum(b.kg)) throw bad()

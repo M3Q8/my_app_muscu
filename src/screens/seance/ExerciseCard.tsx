@@ -1,6 +1,6 @@
 import type { Exercise, SessionExercise, WorkSet } from '../../db/db'
-import { IconCheck, IconNote, IconTarget } from '../../components/Icons'
-import { fmtDate, fmtSet, plural, summarizeSets } from '../../lib/format'
+import { IconCheck, IconNote, IconPlay, IconTarget } from '../../components/Icons'
+import { fmtDate, fmtSeconds, fmtSet, fmtTarget, plural, summarizeSets } from '../../lib/format'
 import type { Suggestion } from '../../lib/stats'
 
 interface Props {
@@ -15,11 +15,12 @@ interface Props {
   onRemove: () => void
   onEditNote: () => void
   onApplySuggestion: () => void
+  onTechnique: () => void
 }
 
 /** Un exercice de la séance. Ouvert = celui en cours de saisie (avec ses séries) ; replié sinon. */
 export function ExerciseCard(props: Props) {
-  const { se, ex, active, live, last, suggestion, onActivate, onEditSet, onRemove, onEditNote, onApplySuggestion } = props
+  const { se, ex, active, live, last, suggestion, onActivate, onEditSet, onRemove, onEditNote, onApplySuggestion, onTechnique } = props
   const lastText = last ? summarizeSets(last.sets, ex) : null
   const workCount = se.sets.filter((s) => !s.warmup).length
 
@@ -33,11 +34,18 @@ export function ExerciseCard(props: Props) {
       >
         <span className="flex items-center justify-between gap-3">
           <strong className="text-[17px] font-bold">{ex.name}</strong>
-          {workCount > 0 && (
-            <span className="flex shrink-0 items-center gap-1.5 text-[14px] font-semibold text-muted">
-              <IconCheck size={18} className="text-accent" />
-              {plural(workCount, 'série', 'séries')}
+          {se.target ? (
+            <span className={`flex shrink-0 items-center gap-1.5 text-[14px] font-semibold ${workCount >= se.target.sets ? 'text-ink' : 'text-muted'}`}>
+              {workCount >= se.target.sets && <IconCheck size={18} className="text-accent" />}
+              {workCount}/{se.target.sets} séries
             </span>
+          ) : (
+            workCount > 0 && (
+              <span className="flex shrink-0 items-center gap-1.5 text-[14px] font-semibold text-muted">
+                <IconCheck size={18} className="text-accent" />
+                {plural(workCount, 'série', 'séries')}
+              </span>
+            )
           )}
         </span>
         <span className="mt-1 block text-[15px] text-muted">
@@ -45,7 +53,9 @@ export function ExerciseCard(props: Props) {
             ? summarizeSets(se.sets, ex)
             : se.sets.length > 0
               ? 'Échauffement fait'
-              : lastText
+              : se.target
+                ? `Prévu : ${fmtTarget(se.target, ex)}`
+                : lastText
                 ? `Dernière fois : ${lastText}`
                 : 'Pas encore de série'}
         </span>
@@ -69,6 +79,17 @@ export function ExerciseCard(props: Props) {
           </span>
         )}
       </button>
+      {se.target && (
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[14px] text-soft">
+          <span>
+            Prévu : <strong className="text-ink">{fmtTarget(se.target, ex)}</strong>
+          </span>
+          {se.target.rest && <span className="text-muted">· repos {fmtSeconds(se.target.rest)}</span>}
+          <span className={`ml-auto font-bold ${workCount >= se.target.sets ? 'text-accent' : 'text-muted'}`}>
+            {workCount}/{se.target.sets}
+          </span>
+        </p>
+      )}
       <p className="mt-1.5 text-[14px] leading-snug text-muted">
         {lastText ? (
           <>
@@ -94,14 +115,24 @@ export function ExerciseCard(props: Props) {
         </button>
       )}
 
-      <button
-        type="button"
-        onClick={onEditNote}
-        className="mt-1 flex min-h-11 w-full items-center gap-2 text-left text-[14px] text-muted active:text-ink"
-      >
-        <IconNote size={17} className="shrink-0" />
-        {ex.note ? <span className="line-clamp-2 text-soft italic">{ex.note}</span> : <span>Ajouter une note</span>}
-      </button>
+      <div className="mt-1 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onEditNote}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[14px] text-muted active:text-ink"
+        >
+          <IconNote size={17} className="shrink-0" />
+          {ex.note ? <span className="line-clamp-2 text-soft italic">{ex.note}</span> : <span>Ajouter une note</span>}
+        </button>
+        <button
+          type="button"
+          onClick={onTechnique}
+          className="press flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-control px-3 text-[13px] font-bold"
+        >
+          <IconPlay size={13} className="text-accent" />
+          Technique
+        </button>
+      </div>
 
       {se.sets.length > 0 && (
         <ul className="mt-1 flex flex-wrap gap-2" aria-label="Séries">

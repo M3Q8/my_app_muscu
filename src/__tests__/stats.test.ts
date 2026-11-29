@@ -174,3 +174,21 @@ describe('nouveautés', () => {
     expect(groupWeek([s], exMap, startOfWeek(s.startedAt) + 7 * 864e5).every((r) => r.sets === 0)).toBe(true)
   })
 })
+
+describe('programmes : double progression', () => {
+  const t = { sets: 3, repsMin: 8, repsMax: 10, rest: 120 }
+  it('toutes les séries en haut de la fourchette : on ajoute de la charge', () => {
+    expect(suggestNext([set(60, 10), set(60, 10), set(60, 10)], bench, t)).toMatchObject({ weight: 62.5, reps: 8 })
+  })
+  it('sinon on vise une répétition de plus', () => {
+    expect(suggestNext([set(60, 10), set(60, 9), set(60, 8)], bench, t)).toMatchObject({ weight: 60, reps: 9 })
+  })
+  it('poids du corps : des reps puis un lest', () => {
+    expect(suggestNext([set(0, 7), set(0, 6)], pullup, t)).toMatchObject({ weight: 0, reps: 8 })
+    expect(suggestNext([set(0, 10), set(0, 10), set(0, 10)], pullup, t)).toMatchObject({ weight: 2.5, reps: 8 })
+  })
+  it('en durée : quelques secondes de plus', () => {
+    expect(suggestNext([set(0, 30)], plank, { sets: 3, repsMin: 30, repsMax: 45 })).toMatchObject({ reps: 35 })
+  })
+})
+

@@ -19,6 +19,7 @@ import { EditSetSheet } from './EditSetSheet'
 import { SetDock, type Draft } from './SetDock'
 import { NoteSheet } from './NoteSheet'
 import { PlatesSheet } from './PlatesSheet'
+import { TechniqueSheet } from './TechniqueSheet'
 
 interface Props {
   session: Session
@@ -41,8 +42,9 @@ function defaultDraft(se: SessionExercise, ex: Exercise, sessions: Session[], se
   if (prev) return { weight: prev.weight, reps: prev.reps, warmup: prev.warmup }
   const last = lastPerformance(sessions, se.exerciseId, session.startedAt)
   if (last) return { weight: last.sets[0].weight, reps: last.sets[0].reps }
-  if (isTimed(ex)) return { weight: 0, reps: isCardio(ex) ? 20 * 60 : 30 }
-  return ex.bodyweight ? { weight: 0, reps: 10 } : { weight: 20, reps: 10 }
+  const reps = se.target?.repsMin
+  if (isTimed(ex)) return { weight: 0, reps: reps ?? (isCardio(ex) ? 20 * 60 : 30) }
+  return ex.bodyweight ? { weight: 0, reps: reps ?? 10 } : { weight: 20, reps: reps ?? 10 }
 }
 
 export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
@@ -58,6 +60,7 @@ export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [noteFor, setNoteFor] = useState<Exercise | null>(null)
   const [plates, setPlates] = useState(false)
+  const [techFor, setTechFor] = useState<Exercise | null>(null)
   const rest = useRestTimer()
   const restSeconds = useLiveQuery(() => getMeta<number>('restSeconds'), []) ?? 90
 
@@ -74,7 +77,7 @@ export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
 
   const workCount = activeSe ? activeSe.sets.filter((s) => !s.warmup).length : 0
   const lastActive = activeSe ? lastPerformance(sessions, activeSe.exerciseId, session.startedAt) : null
-  const rawSuggestion = live && activeEx && workCount === 0 && lastActive ? suggestNext(lastActive.sets, activeEx) : null
+  const rawSuggestion = live && activeEx && workCount === 0 && lastActive ? suggestNext(lastActive.sets, activeEx, activeSe?.target) : null
   // masquée une fois appliquée
   const suggestion =
     rawSuggestion && draft && !draft.warmup && draft.weight === rawSuggestion.weight && draft.reps === rawSuggestion.reps
@@ -87,7 +90,8 @@ export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
     const before = await addSet(session.id, activeSe.id, draft)
     setDrafts((d) => ({ ...d, [activeSe.id]: draft }))
     toast.show(draft.warmup ? 'Échauffement ajouté' : `Série ${workCount + 1} ajoutée`, before ? () => restoreSession(before) : undefined)
-    if (live && restSeconds > 0) rest.start(restSeconds)
+    // repos conseillé par le programme s'il y en a un, sinon celui des réglages
+    if (live && restSeconds > 0) rest.start(activeSe.target?.rest ?? restSeconds)
   }
 
   const onPick = async (exerciseId: string) => {
@@ -172,6 +176,7 @@ export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
                   suggestion && setDrafts((d) => ({ ...d, [se.id]: { weight: suggestion.weight, reps: suggestion.reps } }))
                 }
                 onEditNote={() => setNoteFor(ex)}
+                onTechnique={() => setTechFor(ex)}
                 onActivate={() => setActiveId(isActive && !live ? null : se.id)}
                 onEditSet={(setId) => setEditing({ seId: se.id, setId })}
                 onRemove={() => (se.sets.length > 0 ? setConfirmRemove(se) : removeSe(se))}
@@ -238,6 +243,7 @@ export function SessionEditor({ session, mode, onFinished, onBack }: Props) {
       </div>
 
       {picking && <ExercisePicker onClose={() => setPicking(false)} onPick={onPick} inSession={inSession} />}
+      {techFor && <TechniqueSheet ex={techFor} onClose={() => setTechFor(null)} />}
       {noteFor && <NoteSheet ex={exMap.get(noteFor.id) ?? noteFor} onClose={() => setNoteFor(null)} />}
       {plates && draft && <PlatesSheet weight={draft.weight} onClose={() => setPlates(false)} />}
       {editing && (
