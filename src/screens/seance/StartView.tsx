@@ -7,10 +7,11 @@ import { useNow } from '../../hooks/useNow'
 import { useNav } from '../../hooks/useNav'
 import { useToast } from '../../components/Toast'
 import { ConfirmSheet } from '../../components/Sheet'
-import { IconPlay, IconPlus, IconRepeat, IconShield } from '../../components/Icons'
+import { IconChevronRight, IconPlay, IconPlus, IconRepeat, IconShield } from '../../components/Icons'
 import { fmtDayLong, fmtDayShort, plural } from '../../lib/format'
 import { addDays, hasSets, startOfWeek } from '../../lib/stats'
 import { exportData, saveBackupFile } from '../../lib/backup'
+import { ProgramsSheet } from './ProgramsSheet'
 
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
@@ -20,6 +21,7 @@ export function StartView() {
   const toast = useToast()
   const now = useNow(60_000)
   const [confirmDemo, setConfirmDemo] = useState(false)
+  const [programs, setPrograms] = useState(false)
   const lastExportAt = useLiveQuery(() => getMeta<number>('lastExportAt'), [], null)
   const templates = useLiveQuery(() => db.templates.orderBy('name').toArray(), []) ?? []
   const nav = useNav()
@@ -117,7 +119,7 @@ export function StartView() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => startSession(ids)}
+                onClick={() => startSession(ids, t.plan)}
                 className="press flex min-h-[72px] items-center gap-3.5 rounded-[18px] border border-[#2f3a12] bg-surface px-4 py-3 text-left active:bg-raised"
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -133,6 +135,17 @@ export function StartView() {
               </button>
             )
           })}
+          <button
+            type="button"
+            onClick={() => setPrograms(true)}
+            className="press flex min-h-14 items-center gap-3 rounded-[18px] border border-[#2f3a12] bg-[#151a08] px-4 py-2.5 text-left active:bg-raised"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <strong className="text-[16px] font-bold">Programmes proposés</strong>
+              <span className="text-[13px] leading-snug text-muted">Full body, Haut / Bas, Push Pull Legs, Poids du corps</span>
+            </span>
+            <IconChevronRight size={20} className="shrink-0 text-accent" />
+          </button>
           {templates.length === 0 && (
             <button
               type="button"
@@ -140,7 +153,7 @@ export function StartView() {
               className="press flex min-h-14 items-center gap-3 rounded-[18px] border-[1.5px] border-dashed border-[#3a3d44] px-4 py-2 text-left active:bg-raised"
             >
               <IconPlus size={20} className="shrink-0 text-accent" />
-              <span className="text-[15px] leading-snug text-soft">Crée tes séances types (Pecs, Jambes…) pour les lancer en 1 tap</span>
+              <span className="text-[15px] leading-snug text-soft">Ou crée tes propres séances types (Pecs, Jambes…)</span>
             </button>
           )}
         </section>
@@ -210,6 +223,7 @@ export function StartView() {
         </button>
       </div>
 
+      {programs && <ProgramsSheet onClose={() => setPrograms(false)} />}
       <ConfirmSheet
         open={confirmDemo}
         title="Supprimer les données de démo ?"

@@ -39,6 +39,12 @@ export function parseDuration(text: string, minutesByDefault: boolean): number |
   return null
 }
 
+/** Objectif prévu : « 4 × 8–10 », « 3 × 0:30–0:45 » */
+export function fmtTarget(t: { sets: number; repsMin: number; repsMax: number }, ex: { kind?: 'reps' | 'time' }): string {
+  const f = (n: number) => (ex.kind === 'time' ? fmtSeconds(n) : String(n))
+  return `${t.sets} × ${t.repsMin === t.repsMax ? f(t.repsMin) : `${f(t.repsMin)}–${f(t.repsMax)}`}`
+}
+
 /** Une série : « 60 kg × 10 », « PDC × 8 », « 1:30 », « 1:00 · +10 kg » */
 export function fmtSet(set: SetLike, ex: ExLike): string {
   if (ex.kind === 'time') {

@@ -40,10 +40,21 @@ export interface WorkSet {
   warmup?: boolean
 }
 
+/** Ce qui est prévu pour un exercice (programme) : séries × fourchette de répétitions (ou secondes) et repos. */
+export interface Target {
+  sets: number
+  repsMin: number
+  repsMax: number
+  /** repos conseillé entre les séries, en secondes */
+  rest?: number
+}
+
 export interface SessionExercise {
   id: string
   exerciseId: string
   sets: WorkSet[]
+  /** objectif prévu (séance lancée depuis un programme) */
+  target?: Target
 }
 
 export interface Session {
@@ -62,6 +73,8 @@ export interface Template {
   name: string
   exerciseIds: string[]
   createdAt: number
+  /** objectifs par exercice (séances issues d'un programme proposé) */
+  plan?: Record<string, Target>
 }
 
 export interface BodyWeight {

@@ -5,9 +5,10 @@ import { createTemplate, deleteTemplate, restoreTemplate, updateTemplate } from 
 import { useData } from '../../hooks/useData'
 import { useToast } from '../../components/Toast'
 import { Sheet } from '../../components/Sheet'
-import { IconChevronDown, IconChevronLeft, IconClose, IconPencil, IconPlus, IconTrash } from '../../components/Icons'
-import { plural } from '../../lib/format'
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconPencil, IconPlus, IconTrash } from '../../components/Icons'
+import { fmtTarget, plural } from '../../lib/format'
 import { ExercisePicker } from '../seance/ExercisePicker'
+import { ProgramsSheet } from '../seance/ProgramsSheet'
 
 const DEFAULT_NAME = 'Nouvelle séance'
 
@@ -82,7 +83,12 @@ function TemplateEditor({ id, onClose }: { id: string; onClose: () => void }) {
               {ids.map((exId, i) => (
                 <li key={exId} className="flex min-h-14 items-center gap-1 bg-raised py-1 pr-1 pl-4">
                   <span className="w-6 shrink-0 text-[14px] font-bold text-muted">{i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{exMap.get(exId)!.name}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[16px] font-semibold">{exMap.get(exId)!.name}</span>
+                    {tpl.plan?.[exId] && (
+                      <span className="text-[13px] text-muted">Prévu : {fmtTarget(tpl.plan[exId], exMap.get(exId)!)}</span>
+                    )}
+                  </span>
                   <button
                     type="button"
                     aria-label="Monter"
@@ -148,6 +154,7 @@ export function TemplatesManager({ onBack }: { onBack: () => void }) {
   const { exMap } = useData()
   const templates = useLiveQuery(() => db.templates.orderBy('name').toArray(), []) ?? []
   const [editId, setEditId] = useState<string | null>(null)
+  const [programs, setPrograms] = useState(false)
 
   return (
     <div className="flex h-full flex-col">
@@ -163,6 +170,17 @@ export function TemplatesManager({ onBack }: { onBack: () => void }) {
         </p>
 
         <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPrograms(true)}
+            className="press flex min-h-14 items-center gap-3 rounded-[18px] border border-[#2f3a12] bg-[#151a08] px-4 py-2.5 text-left active:bg-raised"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <strong className="text-[16px] font-bold">Programmes proposés</strong>
+              <span className="text-[13px] text-muted">Ajoute des séances toutes prêtes</span>
+            </span>
+            <IconChevronRight size={20} className="shrink-0 text-accent" />
+          </button>
           {templates.map((t) => {
             const names = t.exerciseIds.filter((x) => exMap.has(x)).map((x) => exMap.get(x)!.name)
             return (
@@ -196,6 +214,7 @@ export function TemplatesManager({ onBack }: { onBack: () => void }) {
       </div>
 
       {editId && <TemplateEditor key={editId} id={editId} onClose={() => setEditId(null)} />}
+      {programs && <ProgramsSheet onClose={() => setPrograms(false)} />}
     </div>
   )
 }

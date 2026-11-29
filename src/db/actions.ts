@@ -1,4 +1,5 @@
-import { db, type BodyWeight, type Exercise, type ExerciseKind, type MuscleGroup, type Session, type Template, type WorkSet } from './db'
+import { db, type BodyWeight, type Exercise, type ExerciseKind, type MuscleGroup, type Session, type Target, type Template, type WorkSet } from './db'
+import { planOf, type Program } from './programs'
 import { uid } from '../lib/id'
 import { makeDemoSessions } from './demo'
 import { round2 } from '../lib/format'
@@ -29,10 +30,14 @@ export async function getActiveSession(): Promise<Session | undefined> {
 }
 
 /** Démarre une séance : vide, ou avec une liste d'exercices (modèle, séance précédente). */
-export async function startSession(exerciseIds: string[] = [], now = Date.now()): Promise<string> {
+export async function startSession(exerciseIds: string[] = [], plan?: Record<string, Target>, now = Date.now()): Promise<string> {
   const active = await getActiveSession()
   if (active) return active.id
-  const exercises = [...new Set(exerciseIds)].map((exerciseId) => ({ id: uid(), exerciseId, sets: [] as WorkSet[] }))
+  const exercises = [...new Set(exerciseIds)].map((exerciseId) => {
+    const se: Session['exercises'][number] = { id: uid(), exerciseId, sets: [] as WorkSet[] }
+    if (plan?.[exerciseId]) se.target = { ...plan[exerciseId] }
+    return se
+  })
   const session: Session = { id: uid(), startedAt: now, endedAt: null, exercises }
   await db.sessions.add(session)
   return session.id
@@ -203,10 +208,23 @@ export async function addDemoData(): Promise<void> {
 
 // ---------- Modèles de séance ----------
 
-export async function createTemplate(name: string, exerciseIds: string[]): Promise<string> {
+export async function createTemplate(name: string, exerciseIds: string[], plan?: Record<string, Target>): Promise<string> {
   const t: Template = { id: uid(), name: name.trim() || 'Ma séance', exerciseIds: [...new Set(exerciseIds)], createdAt: Date.now() }
+  if (plan && Object.keys(plan).length) t.plan = plan
   await db.templates.add(t)
   return t.id
+}
+
+/** Ajoute les séances d'un programme proposé à « Mes séances types » (met à jour celles du même nom). */
+export async function addProgramToTemplates(program: Program): Promise<number> {
+  const existing = await db.templates.toArray()
+  for (const session of program.sessions) {
+    const { exerciseIds, plan } = planOf(session)
+    const same = existing.find((t) => t.name === session.name)
+    if (same) await db.templates.update(same.id, { exerciseIds, plan })
+    else await createTemplate(session.name, exerciseIds, plan)
+  }
+  return program.sessions.length
 }
 
 export async function updateTemplate(id: string, patch: Partial<Pick<Template, 'name' | 'exerciseIds'>>) {

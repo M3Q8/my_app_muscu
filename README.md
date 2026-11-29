@@ -6,6 +6,8 @@ Application personnelle pour noter ses séances de musculation et suivre sa prog
 Elle s'installe sur l'écran d'accueil de l'iPhone, fonctionne **hors connexion**, et garde
 toutes les données **uniquement sur le téléphone** (aucun compte, aucun serveur).
 
+- **Programmes proposés** : Full body, Haut / Bas, Push / Pull / Legs, Poids du corps — avec objectifs (séries × répétitions) et repos conseillé.
+- **Fiches techniques** pour chaque exercice (exécution, erreurs à éviter) + lien vers des vidéos de démonstration.
 - **Séance** : démarrer (vide, depuis une **séance type** ou en refaisant une séance précédente), saisir les séries avec les boutons − / +, « Annuler » après chaque action, résumé en fin de séance.
   - **Minuteur de repos** automatique après chaque série (bip à la fin), réglable dans Réglages.
   - **Séries d'échauffement** (exclues des records et du volume).
